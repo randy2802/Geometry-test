@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Pulse Dash — Rhythm Platformer</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2308101c'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%2300e5ff'/%3E%3Crect x='11' y='11' width='10' height='10' rx='2' fill='%23f59e0b'/%3E%3C/svg%3E" />
+    <meta name="description" content="Playable Geometry Dash-style rhythm platformer with fixed-timestep physics, procedural Web Audio synth, and custom JSON levels." />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Minimal In-Game HUD -->
+      <header id="hud" class="hud hidden" aria-label="Game HUD">
+        <div class="hud-left">
+          <span id="hud-mode" class="pill pill-mode">CUBE • 1x</span>
+          <span id="hud-practice-badge" class="pill pill-practice hidden">PRACTICE</span>
+        </div>
+
+        <div class="hud-center">
+          <div class="progress-wrap">
+            <div class="progress-track">
+              <div id="hud-progress-fill" class="progress-fill"></div>
+            </div>
+            <span id="hud-percent" class="progress-text">0%</span>
+          </div>
+          <div id="hud-attempt" class="attempt-text">ATTEMPT 1</div>
+        </div>
+
+        <div class="hud-right">
+          <button id="btn-checkpoint" class="hud-btn hidden" title="Place Checkpoint (C)">+ CP</button>
+          <button id="btn-practice-hud" class="hud-btn" title="Toggle Practice Mode (P)">Practice</button>
+          <button id="btn-mute-hud" class="hud-btn" title="Toggle Mute (M)">Sound: On</button>
+          <button id="btn-restart-hud" class="hud-btn" title="Restart Level (R)">Restart</button>
+          <button id="btn-pause-hud" class="hud-btn" title="Pause (Esc)">Pause</button>
+        </div>
+      </header>
+
+      <!-- Level Select Overlay -->
+      <main id="menu-overlay" class="overlay">
+        <div class="menu-panel">
+          <div class="menu-header">
+            <div>
+              <h1 class="game-title">PULSE DASH</h1>
+              <p class="game-subtitle">BPM-Synced Rhythm Platformer • Zero External Assets</p>
+            </div>
+            <div class="menu-actions">
+              <label class="toggle-chip" for="chk-practice-menu">
+                <input type="checkbox" id="chk-practice-menu" />
+                <span>Practice Mode</span>
+              </label>
+              <button id="btn-mute-menu" class="btn-secondary">Sound: On</button>
+            </div>
+          </div>
+
+          <div id="level-grid" class="level-grid"></div>
+
+          <footer class="controls-bar">
+            <span><strong>Jump / Thrust:</strong> Space, W, Up Arrow, Click, or Touch (Hold to auto-jump)</span>
+            <span><strong>Shortcuts:</strong> R Restart • P Practice • C Checkpoint • M Mute • Esc Pause</span>
+          </footer>
+        </div>
+      </main>
+
+      <!-- Pause Modal -->
+      <div id="pause-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="modal-card">
+          <h2 id="pause-title">Paused</h2>
+          <p id="pause-subtitle" class="modal-sub">Neon Grid</p>
+          <div class="modal-buttons">
+            <button id="btn-resume" class="btn-primary">Resume</button>
+            <button id="btn-restart-modal" class="btn-secondary">Restart (R)</button>
+            <button id="btn-menu-pause" class="btn-secondary">Level Select</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Complete Modal -->
+      <div id="win-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
+        <div class="modal-card">
+          <h2 id="win-title">Level Complete!</h2>
+          <p id="win-stats" class="modal-sub">Completed in 1 attempt</p>
+          <div class="modal-buttons">
+            <button id="btn-replay-win" class="btn-primary">Play Again</button>
+            <button id="btn-menu-win" class="btn-secondary">Level Select</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
