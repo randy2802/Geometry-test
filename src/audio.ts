@@ -5,16 +5,15 @@ function midiToFreq(midi: number): number {
 }
 
 /**
- * Procedural Web Audio API synthesizer & BPM-locked sequencer.
- * Zero external audio assets required.
+ * Procedural Web Audio API synthesizer & BPM-locked 16th-note sequencer.
  */
 export class SynthAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private compressorNode: DynamicsCompressorNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
-  private muted = false;
+  private muted: boolean;
 
-  // Sequencer state
   private nextStepTime = 0;
   private currentStep = 0;
   private lastBeatTime = 0;
@@ -25,34 +24,37 @@ export class SynthAudio {
 
   public init(): void {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AudioCtx();
+
       const compressor = this.ctx.createDynamicsCompressor();
       compressor.threshold.value = -14;
       compressor.ratio.value = 6;
 
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.42;
+      const master = this.ctx.createGain();
+      master.gain.value = this.muted ? 0 : 0.42;
 
-      compressor.connect(this.masterGain);
-      this.masterGain.connect(this.ctx.destination);
-      this.masterGain = this.masterGain;
+      compressor.connect(master);
+      master.connect(this.ctx.destination);
+
       this.compressorNode = compressor;
+      this.masterGain = master;
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
     }
+
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
   }
-
-  private compressorNode: DynamicsCompressorNode | null = null;
 
   private get outNode(): AudioNode | null {
     return this.compressorNode ?? this.masterGain;
   }
 
   private createNoiseBuffer(ctx: AudioContext): AudioBuffer {
-    const length = ctx.sampleRate * 0.5;
+    const length = Math.floor(ctx.sampleRate * 0.5);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) {
@@ -72,9 +74,6 @@ export class SynthAudio {
     return this.muted;
   }
 
-  /**
-   * Resets sequencer phase on respawn so beat 1 aligns cleanly with level start.
-   */
   public resetMusic(): void {
     if (!this.ctx) return;
     this.currentStep = 0;
@@ -82,9 +81,6 @@ export class SynthAudio {
     this.lastBeatTime = this.ctx.currentTime;
   }
 
-  /**
-   * Returns a 0..1 pulse intensity that peaks on every quarter-note beat.
-   */
   public getBeatPulse(bpm: number): number {
     if (!this.ctx) return 0;
     const beatDur = 60 / bpm;
@@ -93,15 +89,12 @@ export class SynthAudio {
     return Math.pow(1 - phase, 3);
   }
 
-  /**
-   * Schedules upcoming 16th-note steps using Web Audio lookahead.
-   */
   public updateMusic(level: LevelData, active: boolean): void {
     if (!active || !this.ctx || !this.outNode || this.ctx.state !== 'running') {
       return;
     }
 
-    const stepDur = 60 / level.bpm / 4; // 16th note
+    const stepDur = 60 / level.bpm / 4;
     const lookahead = 0.12;
 
     if (this.nextStepTime < this.ctx.currentTime - 0.1) {
@@ -120,29 +113,22 @@ export class SynthAudio {
 
     const patternIdx = step % 16;
 
-    // 4-on-the-floor kick
     if (step % 4 === 0) {
       this.playKick(time);
       this.lastBeatTime = time;
     }
-
-    // Snare on beats 2 & 4
     if (step % 8 === 4) {
       this.playSnare(time);
     }
-
-    // Crisp off-beat hi-hat
     if (step % 2 === 1) {
       this.playHat(time);
     }
 
-    // Bass synth
     const bassNote = level.bassPattern[patternIdx];
     if (bassNote > 0) {
       this.playBass(time, midiToFreq(bassNote), stepDur * 0.85);
     }
 
-    // Lead arp synth
     const leadNote = level.leadPattern[patternIdx];
     if (leadNote > 0) {
       this.playLead(time, midiToFreq(leadNote), stepDur * 1.4);
@@ -245,8 +231,6 @@ export class SynthAudio {
     osc.stop(time + dur + 0.01);
   }
 
-  // --- Sound Effects ---
-
   public playJump(): void {
     if (!this.ctx || !this.outNode || this.muted) return;
     const t = this.ctx.currentTime;
@@ -331,7 +315,6 @@ export class SynthAudio {
     if (!this.ctx || !this.outNode || this.muted) return;
     const t = this.ctx.currentTime;
 
-    // Low impact thud
     const osc = this.ctx.createOscillator();
     const oscGain = this.ctx.createGain();
     osc.type = 'sawtooth';
@@ -344,7 +327,6 @@ export class SynthAudio {
     osc.start(t);
     osc.stop(t + 0.25);
 
-    // Shatter noise burst
     if (this.noiseBuffer) {
       const noise = this.ctx.createBufferSource();
       noise.buffer = this.noiseBuffer;

@@ -29,8 +29,7 @@ export interface GameCallbacks {
 }
 
 /**
- * Main game loop & state coordinator.
- * Runs fixed-timestep physics (120Hz), particle updates, audio scheduling, and canvas rendering.
+ * Fixed-timestep game loop, particle emitter, instant respawn, and Practice Mode manager.
  */
 export class GameEngine {
   private renderer: GameRenderer;
@@ -78,6 +77,7 @@ export class GameEngine {
     this.checkpoints = [];
     this.isPaused = false;
     this.isRunning = true;
+    this.accumulator = 0;
     this.audio.init();
     this.audio.resetMusic();
     this.resetRun(true);
@@ -115,7 +115,7 @@ export class GameEngine {
     this.checkpoints = [];
     this.attempt += 1;
     this.audio.resetMusic();
-    this.resetRun(false);
+    this.resetRun(true);
     this.callbacks.onPauseChange(false);
   }
 
@@ -143,6 +143,14 @@ export class GameEngine {
     this.emitHud(true);
   }
 
+  public removeLastCheckpoint(): void {
+    if (!this.isRunning || !this.practiceMode || this.checkpoints.length === 0) {
+      return;
+    }
+    this.checkpoints.pop();
+    this.emitHud(true);
+  }
+
   public handlePressDown(): void {
     this.audio.init();
     if (!this.input.jumpHeld) {
@@ -156,7 +164,6 @@ export class GameEngine {
   }
 
   private resetRun(fullReset: boolean): void {
-    // Deep-clone object trigger states
     this.activeObjects = this.level.objects.map((o) => ({ ...o, triggered: false }));
     this.particles = [];
     this.shakeAmount = 0;
@@ -164,9 +171,10 @@ export class GameEngine {
     this.input.jumpJustPressed = false;
     this.input.orbBufferTimer = 0;
 
-    const cp = !fullReset && this.practiceMode && this.checkpoints.length > 0
-      ? this.checkpoints[this.checkpoints.length - 1]
-      : null;
+    const cp =
+      !fullReset && this.practiceMode && this.checkpoints.length > 0
+        ? this.checkpoints[this.checkpoints.length - 1]
+        : null;
 
     if (cp) {
       this.player = {
@@ -183,7 +191,6 @@ export class GameEngine {
         deathTimer: 0,
         hasFinished: false,
       };
-      // Mark objects behind checkpoint as already triggered
       for (const obj of this.activeObjects) {
         if (obj.x * GRID_SIZE < cp.x - GRID_SIZE) {
           obj.triggered = true;
@@ -221,7 +228,6 @@ export class GameEngine {
       this.totalTime += frameDt;
       this.accumulator += frameDt;
 
-      // Schedule procedural music synced to BPM
       this.audio.updateMusic(this.level, !this.player.isDead && !this.player.hasFinished);
 
       const levelLengthPx = this.level.lengthGrid * GRID_SIZE;
@@ -248,7 +254,12 @@ export class GameEngine {
 
           if (events.jumped) {
             this.audio.playJump();
-            this.spawnBurst(this.player.x + PLAYER_SIZE * 0.5, this.player.y, 7, this.level.theme.playerPrimary);
+            this.spawnBurst(
+              this.player.x + PLAYER_SIZE * 0.5,
+              this.player.y,
+              7,
+              this.level.theme.playerPrimary
+            );
           }
           if (events.padHit) {
             this.audio.playPad();
@@ -256,16 +267,29 @@ export class GameEngine {
           }
           if (events.orbHit) {
             this.audio.playOrb();
-            this.spawnBurst(this.player.x + PLAYER_SIZE * 0.5, this.player.y + PLAYER_SIZE * 0.5, 14, '#facc15');
+            this.spawnBurst(
+              this.player.x + PLAYER_SIZE * 0.5,
+              this.player.y + PLAYER_SIZE * 0.5,
+              14,
+              '#facc15'
+            );
           }
           if (events.portalHit) {
             this.audio.playPortal();
-            this.spawnBurst(this.player.x + PLAYER_SIZE * 0.5, this.player.y + PLAYER_SIZE * 0.5, 18, '#ffffff');
+            this.spawnBurst(
+              this.player.x + PLAYER_SIZE * 0.5,
+              this.player.y + PLAYER_SIZE * 0.5,
+              18,
+              '#ffffff'
+            );
           }
           if (events.died) {
             this.audio.playDeath();
             this.shakeAmount = 14;
-            this.spawnDeathShatter(this.player.x + PLAYER_SIZE * 0.5, this.player.y + PLAYER_SIZE * 0.5);
+            this.spawnDeathShatter(
+              this.player.x + PLAYER_SIZE * 0.5,
+              this.player.y + PLAYER_SIZE * 0.5
+            );
             const pct = (this.player.x / levelLengthPx) * 100;
             if (!this.practiceMode) {
               saveLevelProgress(this.level.id, pct, false, true);
@@ -280,13 +304,14 @@ export class GameEngine {
             this.callbacks.onLevelComplete(this.level, this.attempt, this.practiceMode);
           }
 
-          // Continuous trail particles
           this.spawnTrail();
 
-          // Practice auto-checkpoints when safe/grounded
           if (this.practiceMode) {
             this.autoCheckpointTimer += FIXED_DT;
-            if (this.autoCheckpointTimer >= AUTO_CHECKPOINT_INTERVAL && (this.player.isGrounded || this.player.mode === 'ship')) {
+            if (
+              this.autoCheckpointTimer >= AUTO_CHECKPOINT_INTERVAL &&
+              (this.player.isGrounded || this.player.mode === 'ship')
+            ) {
               this.autoCheckpointTimer = 0;
               this.checkpoints.push({
                 x: this.player.x,
@@ -295,6 +320,7 @@ export class GameEngine {
                 mode: this.player.mode,
                 speedMult: this.player.speedMult,
               });
+              this.emitHud(true);
             }
           }
         }

@@ -5,38 +5,45 @@ import { LEVELS } from './levels';
 import { getLevelStats, loadMuted, saveMuted } from './storage';
 import type { LevelData } from './types';
 
-// DOM Elements
-const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-const hud = document.getElementById('hud') as HTMLElement;
-const hudMode = document.getElementById('hud-mode') as HTMLElement;
-const hudPracticeBadge = document.getElementById('hud-practice-badge') as HTMLElement;
-const hudProgressFill = document.getElementById('hud-progress-fill') as HTMLElement;
-const hudPercent = document.getElementById('hud-percent') as HTMLElement;
-const hudAttempt = document.getElementById('hud-attempt') as HTMLElement;
+function getEl<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) {
+    throw new Error(`Missing required DOM element #${id}`);
+  }
+  return el as T;
+}
 
-const btnCheckpoint = document.getElementById('btn-checkpoint') as HTMLButtonElement;
-const btnPracticeHud = document.getElementById('btn-practice-hud') as HTMLButtonElement;
-const btnMuteHud = document.getElementById('btn-mute-hud') as HTMLButtonElement;
-const btnRestartHud = document.getElementById('btn-restart-hud') as HTMLButtonElement;
-const btnPauseHud = document.getElementById('btn-pause-hud') as HTMLButtonElement;
+const canvas = getEl<HTMLCanvasElement>('game-canvas');
+const hud = getEl<HTMLElement>('hud');
+const hudMode = getEl<HTMLElement>('hud-mode');
+const hudPracticeBadge = getEl<HTMLElement>('hud-practice-badge');
+const hudProgressFill = getEl<HTMLElement>('hud-progress-fill');
+const hudPercent = getEl<HTMLElement>('hud-percent');
+const hudAttempt = getEl<HTMLElement>('hud-attempt');
 
-const menuOverlay = document.getElementById('menu-overlay') as HTMLElement;
-const levelGrid = document.getElementById('level-grid') as HTMLElement;
-const chkPracticeMenu = document.getElementById('chk-practice-menu') as HTMLInputElement;
-const btnMuteMenu = document.getElementById('btn-mute-menu') as HTMLButtonElement;
+const btnCheckpoint = getEl<HTMLButtonElement>('btn-checkpoint');
+const btnDelCheckpoint = getEl<HTMLButtonElement>('btn-del-checkpoint');
+const btnPracticeHud = getEl<HTMLButtonElement>('btn-practice-hud');
+const btnMuteHud = getEl<HTMLButtonElement>('btn-mute-hud');
+const btnRestartHud = getEl<HTMLButtonElement>('btn-restart-hud');
+const btnPauseHud = getEl<HTMLButtonElement>('btn-pause-hud');
 
-const pauseModal = document.getElementById('pause-modal') as HTMLElement;
-const pauseSubtitle = document.getElementById('pause-subtitle') as HTMLElement;
-const btnResume = document.getElementById('btn-resume') as HTMLButtonElement;
-const btnRestartModal = document.getElementById('btn-restart-modal') as HTMLButtonElement;
-const btnMenuPause = document.getElementById('btn-menu-pause') as HTMLButtonElement;
+const menuOverlay = getEl<HTMLElement>('menu-overlay');
+const levelGrid = getEl<HTMLElement>('level-grid');
+const chkPracticeMenu = getEl<HTMLInputElement>('chk-practice-menu');
+const btnMuteMenu = getEl<HTMLButtonElement>('btn-mute-menu');
 
-const winModal = document.getElementById('win-modal') as HTMLElement;
-const winStats = document.getElementById('win-stats') as HTMLElement;
-const btnReplayWin = document.getElementById('btn-replay-win') as HTMLButtonElement;
-const btnMenuWin = document.getElementById('btn-menu-win') as HTMLButtonElement;
+const pauseModal = getEl<HTMLElement>('pause-modal');
+const pauseSubtitle = getEl<HTMLElement>('pause-subtitle');
+const btnResume = getEl<HTMLButtonElement>('btn-resume');
+const btnRestartModal = getEl<HTMLButtonElement>('btn-restart-modal');
+const btnMenuPause = getEl<HTMLButtonElement>('btn-menu-pause');
 
-// Audio & Engine setup
+const winModal = getEl<HTMLElement>('win-modal');
+const winStats = getEl<HTMLElement>('win-stats');
+const btnReplayWin = getEl<HTMLButtonElement>('btn-replay-win');
+const btnMenuWin = getEl<HTMLButtonElement>('btn-menu-win');
+
 const audio = new SynthAudio(loadMuted());
 let activeLevel: LevelData = LEVELS[0];
 let inGame = false;
@@ -64,6 +71,7 @@ function updateHud(snap: HudSnapshot): void {
 
   hudPracticeBadge.classList.toggle('hidden', !snap.practiceMode);
   btnCheckpoint.classList.toggle('hidden', !snap.practiceMode);
+  btnDelCheckpoint.classList.toggle('hidden', !snap.practiceMode || snap.checkpointsCount === 0);
   btnPracticeHud.classList.toggle('active', snap.practiceMode);
   btnCheckpoint.textContent = `+ CP (${snap.checkpointsCount})`;
 }
@@ -112,8 +120,10 @@ function renderLevelCards(): void {
       </button>
     `;
 
-    const playBtn = card.querySelector('button') as HTMLButtonElement;
-    playBtn.addEventListener('click', () => startLevel(level));
+    const playBtn = card.querySelector('button');
+    if (playBtn) {
+      playBtn.addEventListener('click', () => startLevel(level));
+    }
     levelGrid.appendChild(card);
   }
 }
@@ -138,16 +148,20 @@ function returnToMenu(): void {
   menuOverlay.classList.remove('hidden');
 }
 
-// Button listeners
+// UI button wiring
 btnMuteMenu.addEventListener('click', toggleMute);
 btnMuteHud.addEventListener('click', toggleMute);
-btnRestartHud.addEventListener('click', () => engine.restartFromStart());
+btnRestartHud.addEventListener('click', () => {
+  winModal.classList.add('hidden');
+  engine.restartFromStart();
+});
 btnPauseHud.addEventListener('click', () => engine.togglePause());
 btnPracticeHud.addEventListener('click', () => {
   const isPrac = engine.togglePracticeMode();
   chkPracticeMenu.checked = isPrac;
 });
 btnCheckpoint.addEventListener('click', () => engine.placeManualCheckpoint());
+btnDelCheckpoint.addEventListener('click', () => engine.removeLastCheckpoint());
 
 btnResume.addEventListener('click', () => engine.setPaused(false));
 btnRestartModal.addEventListener('click', () => engine.restartFromStart());
@@ -156,7 +170,7 @@ btnMenuPause.addEventListener('click', returnToMenu);
 btnReplayWin.addEventListener('click', () => startLevel(activeLevel));
 btnMenuWin.addEventListener('click', returnToMenu);
 
-// Keyboard controls
+// Controls: Space, W, Up Arrow, Left Click, or Touch
 const JUMP_KEYS = new Set(['Space', 'KeyW', 'ArrowUp']);
 
 window.addEventListener('keydown', (e) => {
@@ -182,6 +196,8 @@ window.addEventListener('keydown', (e) => {
     chkPracticeMenu.checked = isPrac;
   } else if (e.code === 'KeyC' && inGame) {
     engine.placeManualCheckpoint();
+  } else if (e.code === 'KeyX' && inGame) {
+    engine.removeLastCheckpoint();
   }
 });
 
@@ -191,7 +207,6 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
-// Pointer / Touch controls on canvas
 canvas.addEventListener('mousedown', (e) => {
   if (e.button === 0 && inGame) {
     engine.handlePressDown();
@@ -213,15 +228,11 @@ canvas.addEventListener(
   },
   { passive: false }
 );
-window.addEventListener('touchend', () => {
-  engine.handlePressUp();
-});
-window.addEventListener('touchcancel', () => {
-  engine.handlePressUp();
-});
+window.addEventListener('touchend', () => engine.handlePressUp());
+window.addEventListener('touchcancel', () => engine.handlePressUp());
 
+window.addEventListener('blur', () => engine.handlePressUp());
 window.addEventListener('resize', () => engine.resize());
 
-// Initialize UI
 syncMuteUI();
 renderLevelCards();

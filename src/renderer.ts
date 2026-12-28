@@ -9,8 +9,7 @@ import {
 import type { Checkpoint, LevelData, LevelObject, Particle, PlayerState } from './types';
 
 /**
- * High-DPI HTML5 Canvas renderer.
- * Maintains a fixed virtual height (540px) while adapting width to fill any viewport.
+ * High-DPI HTML5 Canvas renderer with procedural geometric visuals, beat pulse, and screen shake.
  */
 export class GameRenderer {
   private canvas: HTMLCanvasElement;
@@ -21,7 +20,7 @@ export class GameRenderer {
     this.canvas = canvas;
     const context = canvas.getContext('2d', { alpha: false });
     if (!context) {
-      throw new Error('Could not acquire 2D canvas context');
+      throw new Error('Failed to obtain 2D canvas context');
     }
     this.ctx = context;
     this.resize();
@@ -42,9 +41,6 @@ export class GameRenderer {
     this.ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
   }
 
-  /**
-   * Converts world Y (0 = ground, positive = up) to canvas Y (top = 0).
-   */
   private toScreenY(worldY: number, height = 0): number {
     return VIRTUAL_HEIGHT - GROUND_HEIGHT - worldY - height;
   }
@@ -65,43 +61,42 @@ export class GameRenderer {
 
     ctx.save();
 
-    // Apply screen shake on death
     if (shakeAmount > 0.2) {
       const sx = (Math.random() - 0.5) * shakeAmount * 2;
       const sy = (Math.random() - 0.5) * shakeAmount * 2;
       ctx.translate(sx, sy);
     }
 
-    // 1. Sky / Background gradient with subtle beat pulse
+    // Sky gradient
     const bgGrad = ctx.createLinearGradient(0, 0, 0, vh - GROUND_HEIGHT);
     bgGrad.addColorStop(0, theme.bgTop);
     bgGrad.addColorStop(1, theme.bgBottom);
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(-20, -20, vw + 40, vh + 40);
+    ctx.fillRect(-24, -24, vw + 48, vh + 48);
 
-    // Subtle parallax geometric pillars synced to beat
+    // Beat-pulsing parallax columns
     const cameraX = player.x - vw * PLAYER_SCREEN_X_RATIO;
-    const parallaxOffset = (cameraX * 0.22) % 180;
-    ctx.fillStyle = `rgba(255, 255, 255, ${0.02 + beatPulse * 0.03})`;
+    const parallaxOffset = ((cameraX * 0.22) % 180 + 180) % 180;
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.02 + beatPulse * 0.032})`;
     for (let px = -parallaxOffset; px < vw + 180; px += 180) {
-      ctx.fillRect(px, 40, 48, vh - GROUND_HEIGHT - 80);
+      ctx.fillRect(px, 36, 48, vh - GROUND_HEIGHT - 72);
     }
 
-    // Speed lines when 1.5x is active
+    // Speed lines during 1.5x overdrive
     if (player.speedMult > 1 && !player.isDead) {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.lineWidth = 2;
       for (let i = 0; i < 6; i++) {
-        const ly = 50 + ((i * 67) % (vh - GROUND_HEIGHT - 90));
-        const lx = vw - (((timeSec * 1400 + i * 210) % (vw + 240)));
+        const ly = 52 + ((i * 67) % (vh - GROUND_HEIGHT - 92));
+        const lx = vw - ((timeSec * 1400 + i * 210) % (vw + 240));
         ctx.beginPath();
         ctx.moveTo(lx, ly);
-        ctx.lineTo(lx + 95, ly);
+        ctx.lineTo(lx + 96, ly);
         ctx.stroke();
       }
     }
 
-    // Ceiling line in Ship mode
+    // Ceiling boundary in Ship mode
     if (player.mode === 'ship') {
       const ceilScreenY = this.toScreenY(CEILING_Y);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
@@ -114,7 +109,7 @@ export class GameRenderer {
       ctx.stroke();
     }
 
-    // 2. Render visible level objects
+    // Level objects within viewport window
     const minWorldX = cameraX - GRID_SIZE * 2;
     const maxWorldX = cameraX + vw + GRID_SIZE * 2;
 
@@ -123,20 +118,19 @@ export class GameRenderer {
       const ox = obj.x * GRID_SIZE;
       const ow = (obj.w ?? 1) * GRID_SIZE;
       if (ox + ow < minWorldX || ox > maxWorldX) continue;
-
       this.drawObject(ctx, obj, ox - cameraX, level, timeSec);
     }
 
-    // Finish gate
+    // Finish gate beam
     const finishWorldX = level.lengthGrid * GRID_SIZE;
     if (finishWorldX >= minWorldX && finishWorldX <= maxWorldX) {
       const fx = finishWorldX - cameraX;
-      const gateGrad = ctx.createLinearGradient(fx, 0, fx + 36, 0);
+      const gateGrad = ctx.createLinearGradient(fx, 0, fx + 40, 0);
       gateGrad.addColorStop(0, theme.accent);
-      gateGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      gateGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = gateGrad;
-      ctx.globalAlpha = 0.35;
-      ctx.fillRect(fx, 0, 36, vh - GROUND_HEIGHT);
+      ctx.globalAlpha = 0.38;
+      ctx.fillRect(fx, 0, 40, vh - GROUND_HEIGHT);
       ctx.globalAlpha = 1;
 
       ctx.strokeStyle = '#ffffff';
@@ -147,7 +141,7 @@ export class GameRenderer {
       ctx.stroke();
     }
 
-    // 3. Practice checkpoints
+    // Practice checkpoints
     for (let i = 0; i < checkpoints.length; i++) {
       const cp = checkpoints[i];
       if (cp.x < minWorldX || cp.x > maxWorldX) continue;
@@ -164,7 +158,7 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 4. Particles
+    // Particles
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
       const alpha = Math.max(0, p.life / p.maxLife);
@@ -182,18 +176,17 @@ export class GameRenderer {
     }
     ctx.globalAlpha = 1;
 
-    // 5. Player
+    // Player
     if (!player.isDead) {
       this.drawPlayer(ctx, player, cameraX, level);
     }
 
-    // 6. Ground strip
+    // Ground plane
     const groundY = vh - GROUND_HEIGHT;
     ctx.fillStyle = theme.groundFill;
-    ctx.fillRect(-20, groundY, vw + 40, GROUND_HEIGHT + 20);
+    ctx.fillRect(-24, groundY, vw + 48, GROUND_HEIGHT + 24);
 
-    // Moving ground tick marks for speed sensation
-    const groundScroll = cameraX % GRID_SIZE;
+    const groundScroll = ((cameraX % GRID_SIZE) + GRID_SIZE) % GRID_SIZE;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
     ctx.lineWidth = 2;
     for (let gx = -groundScroll; gx < vw + GRID_SIZE; gx += GRID_SIZE) {
@@ -203,12 +196,11 @@ export class GameRenderer {
       ctx.stroke();
     }
 
-    // Crisp glowing horizon line
     ctx.strokeStyle = theme.groundLine;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(-20, groundY);
-    ctx.lineTo(vw + 20, groundY);
+    ctx.moveTo(-24, groundY);
+    ctx.lineTo(vw + 24, groundY);
     ctx.stroke();
 
     ctx.restore();
@@ -232,12 +224,10 @@ export class GameRenderer {
         ctx.fillStyle = theme.blockFill;
         ctx.fillRect(screenX, sy, bw, bh);
 
-        // Crisp bevel border
         ctx.strokeStyle = theme.blockStroke;
         ctx.lineWidth = 2;
         ctx.strokeRect(screenX + 1, sy + 1, bw - 2, bh - 2);
 
-        // Top highlight edge
         ctx.fillStyle = theme.blockStroke;
         ctx.fillRect(screenX, sy, bw, 4);
         break;
@@ -258,7 +248,6 @@ export class GameRenderer {
         ctx.lineWidth = 2.2;
         ctx.stroke();
 
-        // Inner danger core
         ctx.beginPath();
         ctx.moveTo(screenX + GRID_SIZE * 0.28, syBottom - 4);
         ctx.lineTo(screenX + GRID_SIZE * 0.5, syTop + 16);
@@ -313,7 +302,7 @@ export class GameRenderer {
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, radius + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = obj.triggered ? 'rgba(250,204,21,0.25)' : 'rgba(250,204,21,0.65)';
+        ctx.strokeStyle = obj.triggered ? 'rgba(250, 204, 21, 0.25)' : 'rgba(250, 204, 21, 0.7)';
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
@@ -330,7 +319,7 @@ export class GameRenderer {
       case 'speed_1x':
       case 'speed_15x': {
         const syBottom = this.toScreenY(by);
-        const portalH = GRID_SIZE * 2.8;
+        const portalH = GRID_SIZE * 3;
         const syTop = syBottom - portalH;
         const cx = screenX + GRID_SIZE * 0.5;
 
@@ -387,7 +376,6 @@ export class GameRenderer {
 
     if (player.mode === 'cube') {
       const half = PLAYER_SIZE * 0.5;
-      // Outer cube
       ctx.fillStyle = theme.playerPrimary;
       ctx.fillRect(-half, -half, PLAYER_SIZE, PLAYER_SIZE);
 
@@ -395,14 +383,12 @@ export class GameRenderer {
       ctx.lineWidth = 3;
       ctx.strokeRect(-half + 1.5, -half + 1.5, PLAYER_SIZE - 3, PLAYER_SIZE - 3);
 
-      // Inner geometric core
       ctx.fillStyle = theme.playerSecondary;
       ctx.fillRect(-half * 0.45, -half * 0.45, PLAYER_SIZE * 0.45, PLAYER_SIZE * 0.45);
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.strokeRect(-half * 0.45, -half * 0.45, PLAYER_SIZE * 0.45, PLAYER_SIZE * 0.45);
     } else {
-      // Sleek aerodynamic ship + mini cube pilot
       ctx.fillStyle = theme.playerSecondary;
       ctx.beginPath();
       ctx.moveTo(22, 2);
@@ -415,7 +401,6 @@ export class GameRenderer {
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Cockpit cube
       ctx.fillStyle = theme.playerPrimary;
       ctx.fillRect(-8, -12, 16, 16);
       ctx.strokeRect(-8, -12, 16, 16);

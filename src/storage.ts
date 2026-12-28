@@ -35,7 +35,7 @@ export function saveLevelProgress(
   try {
     localStorage.setItem(STATS_KEY, JSON.stringify(all));
   } catch {
-    // Ignore quota errors
+    // Ignore storage quota restrictions
   }
   return next;
 }
@@ -52,6 +52,6 @@ export function saveMuted(muted: boolean): void {
   try {
     localStorage.setItem(MUTE_KEY, muted ? 'true' : 'false');
   } catch {
-    // Ignore quota errors
+    // Ignore storage quota restrictions
   }
 }

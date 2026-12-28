@@ -4,8 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Pulse Dash — Rhythm Platformer</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2308101c'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%2300e5ff'/%3E%3Crect x='11' y='11' width='10' height='10' rx='2' fill='%23f59e0b'/%3E%3C/svg%3E" />
-    <meta name="description" content="Playable Geometry Dash-style rhythm platformer with fixed-timestep physics, procedural Web Audio synth, and custom JSON levels." />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2308101c'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%2300e5ff'/%3E%3Crect x='11' y='11' width='10' height='10' rx='2' fill='%23f59e0b'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="Playable Geometry Dash-style rhythm platformer with fixed-timestep physics, procedural Web Audio synth, and custom JSON levels."
+    />
   </head>
   <body>
     <div id="app">
@@ -29,7 +36,8 @@
         </div>
 
         <div class="hud-right">
-          <button id="btn-checkpoint" class="hud-btn hidden" title="Place Checkpoint (C)">+ CP</button>
+          <button id="btn-checkpoint" class="hud-btn hidden" title="Place Checkpoint (C)">+ CP (0)</button>
+          <button id="btn-del-checkpoint" class="hud-btn hidden" title="Remove Last Checkpoint (X)">- CP</button>
           <button id="btn-practice-hud" class="hud-btn" title="Toggle Practice Mode (P)">Practice</button>
           <button id="btn-mute-hud" class="hud-btn" title="Toggle Mute (M)">Sound: On</button>
           <button id="btn-restart-hud" class="hud-btn" title="Restart Level (R)">Restart</button>
@@ -58,7 +66,7 @@
 
           <footer class="controls-bar">
             <span><strong>Jump / Thrust:</strong> Space, W, Up Arrow, Click, or Touch (Hold to auto-jump)</span>
-            <span><strong>Shortcuts:</strong> R Restart • P Practice • C Checkpoint • M Mute • Esc Pause</span>
+            <span><strong>Shortcuts:</strong> R Restart • P Practice • C / X Checkpoint • M Mute • Esc Pause</span>
           </footer>
         </div>
       </main>

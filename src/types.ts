@@ -1,5 +1,5 @@
 /**
- * Core types and JSON level schema for Pulse Dash.
+ * Core game state interfaces and JSON level schema for Pulse Dash.
  */
 
 export type GameMode = 'cube' | 'ship';
@@ -8,7 +8,7 @@ export type SpeedMultiplier = 1 | 1.5;
 export type LevelObjectType =
   | 'block'
   | 'spike'
-  | 'spike_down' // Ceiling spike for Ship mode
+  | 'spike_down'
   | 'pad'
   | 'orb'
   | 'portal_ship'
@@ -17,20 +17,16 @@ export type LevelObjectType =
   | 'speed_15x';
 
 /**
- * A single object placed on the level's 2D grid.
- * Coordinates are in grid units:
- * - x: horizontal distance from level start (0 = start)
- * - y: height in grid units ABOVE the ground (0 = sitting on ground, 1 = 1 block up, etc.)
+ * Single grid object in a level.
+ * x: horizontal grid units from level start (0 = start)
+ * y: vertical grid units above ground (0 = sitting on ground)
  */
 export interface LevelObject {
   type: LevelObjectType;
   x: number;
   y: number;
-  /** Optional width in grid units (defaults to 1, mainly for blocks) */
   w?: number;
-  /** Optional height in grid units (defaults to 1, mainly for blocks) */
   h?: number;
-  /** Runtime flag for one-time triggers like orbs/pads/portals */
   triggered?: boolean;
 }
 
@@ -47,8 +43,7 @@ export interface LevelTheme {
 }
 
 /**
- * JSON-serializable level definition.
- * Add new levels by creating a JSON object matching this interface.
+ * JSON-serializable schema for adding custom levels.
  */
 export interface LevelData {
   id: string;
@@ -56,26 +51,25 @@ export interface LevelData {
   subtitle: string;
   difficulty: 'Normal' | 'Hard';
   bpm: number;
-  /** Total level length in grid units */
   lengthGrid: number;
   theme: LevelTheme;
-  /** Bassline MIDI notes per 16th/8th step for procedural synth */
+  /** 16-step MIDI note array for bass synth (0 = rest) */
   bassPattern: number[];
-  /** Lead synth MIDI notes per step (0 = rest) */
+  /** 16-step MIDI note array for lead synth (0 = rest) */
   leadPattern: number[];
   objects: LevelObject[];
 }
 
 export interface PlayerState {
-  x: number; // world X in px
-  y: number; // world Y in px (0 = ground level, positive = UP)
-  vy: number; // vertical velocity in px/s (positive = UP)
+  x: number;
+  y: number;
+  vy: number;
   mode: GameMode;
   speedMult: SpeedMultiplier;
   isGrounded: boolean;
   coyoteTimer: number;
   jumpBufferTimer: number;
-  rotation: number; // radians
+  rotation: number;
   isDead: boolean;
   deathTimer: number;
   hasFinished: boolean;
